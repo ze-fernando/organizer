@@ -1,6 +1,6 @@
 import logging
 from pathlib import Path
-from time import sleep
+from time import monotonic, sleep
 
 from move import (
     PREFIX,
@@ -32,7 +32,8 @@ def organize(path: str = "Downloads/") -> None:
 
     files = [f for f in absolute_path.iterdir() if f.is_file()]
     for file in files:
-        redirect(file)
+        if wait_download(file):
+            redirect(file)
 
 
 def redirect(file: Path) -> None:
@@ -57,6 +58,28 @@ def redirect(file: Path) -> None:
             move_others(file, filename)
 
 
+def wait_download(path: Path, stable_time: int = 3) -> bool:
+    last_size: int = -1
+    stable_since: float | None = None
+
+    while True:
+        try:
+            size = path.stat().st_size
+        except FileNotFoundError:
+            return False
+
+        if size == last_size and size > 0:
+            if stable_since is None:
+                stable_since = monotonic()
+            elif monotonic() - stable_since >= stable_time:
+                return True
+        else:
+            last_size = size
+            stable_since = None
+
+        sleep(1)
+
+
 def create(event) -> None:
     try:
         organize()
@@ -67,6 +90,7 @@ def create(event) -> None:
 if __name__ == "__main__":
     manager = PatternMatchingEventHandler(
         patterns=["*"],
+        ignore_patterns=[".part", ".tmp", ".crdownload"],
         ignore_directories=True,
         case_sensitive=False,
     )
