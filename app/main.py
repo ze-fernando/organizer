@@ -1,4 +1,5 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import monotonic, sleep
 
@@ -23,17 +24,15 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 
+executor = ThreadPoolExecutor(max_workers=4)
 
-def organize(path: str = "Downloads/") -> None:
-    absolute_path = Path(PREFIX + path)
 
-    if not absolute_path.exists():
-        return
-
-    files = [f for f in absolute_path.iterdir() if f.is_file()]
-    for file in files:
+def process_file(file: Path) -> None:
+    try:
         if wait_download(file):
             redirect(file)
+    except Exception as e:
+        logging.error(f"Erro ao processar o arquivo. Detalhe: {e!s}", exc_info=True)
 
 
 def redirect(file: Path) -> None:
@@ -81,10 +80,7 @@ def wait_download(path: Path, stable_time: int = 3) -> bool:
 
 
 def create(event) -> None:
-    try:
-        organize()
-    except Exception as e:
-        logging.error(f"Erro ao processar o arquivo. Detalhe: {e!s}", exc_info=True)
+    executor.submit(process_file, Path(event.src_path))
 
 
 if __name__ == "__main__":
