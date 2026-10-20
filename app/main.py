@@ -1,5 +1,5 @@
+import asyncio
 import logging
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import monotonic, sleep
 
@@ -24,20 +24,11 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 
-executor = ThreadPoolExecutor(max_workers=4)
-
-
-def process_file(file: Path) -> None:
-    try:
-        if wait_download(file):
-            redirect(file)
-    except Exception as e:
-        logging.error(f"Erro ao processar o arquivo. Detalhe: {e!s}", exc_info=True)
-
 
 def redirect(file: Path) -> None:
-    ext = str(file).split(".")[-1]
-    filename = str(file).split("/")[-1]
+    ext = file.suffix.lower().lstrip(".")
+    filename = file.name
+
     match ext:
         case "pdf":
             move_pdf(file, filename)
@@ -53,12 +44,14 @@ def redirect(file: Path) -> None:
             move_kdenlive(file, filename)
         case "mp3" | "wav" | "ogg":
             move_music(file, filename)
+        case "potx" | "pptx" | "ppt" | "ppsx":
+            move_slide(file, filename)
         case _:
             move_others(file, filename)
 
 
 def wait_download(path: Path, stable_time: int = 3) -> bool:
-    last_size: int = -1
+    last_size = -1
     stable_since: float | None = None
 
     while True:
@@ -79,29 +72,52 @@ def wait_download(path: Path, stable_time: int = 3) -> bool:
         sleep(1)
 
 
-def create(event) -> None:
-    executor.submit(process_file, Path(event.src_path))
+async def process_file(file: Path) -> None:
+    try:
+        exists = await asyncio.to_thread(wait_download, file)
+
+        if exists:
+            await asyncio.to_thread(redirect, file)
+
+    except Exception:
+        logging.exception("Erro ao processar o arquivo %s", file)
 
 
-if __name__ == "__main__":
+def create_handler(loop: asyncio.AbstractEventLoop):
+    def create(event) -> None:
+        if not event.is_directory:
+            asyncio.run_coroutine_threadsafe(
+                process_file(Path(event.src_path)),
+                loop,
+            )
+
+    return create
+
+
+async def main() -> None:
+    loop = asyncio.get_running_loop()
+
     manager = PatternMatchingEventHandler(
         patterns=["*"],
-        ignore_patterns=[".part", ".tmp", ".crdownload"],
+        ignore_patterns=["*.part", "*.tmp", "*.crdownload"],
         ignore_directories=True,
         case_sensitive=False,
     )
-
-    manager.on_created = create
+    manager.on_created = create_handler(loop)
 
     observer = Observer()
-    observer.schedule(manager, f"{PREFIX}/Downloads/")
-
+    observer.schedule(manager, f"{PREFIX}/Downloads/", recursive=False)
     observer.start()
 
     try:
-        while True:
-            sleep(1)
-    except KeyboardInterrupt:
+        await asyncio.Event().wait()
+    finally:
         observer.stop()
+        await asyncio.to_thread(observer.join)
 
-    observer.join()
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

@@ -10,6 +10,12 @@ def move_pdf(file: Path, filename: str) -> None:
     shutil.move(file, dest)
 
 
+def move_slide(file: Path, filename: str) -> None:
+    dest = Path(PREFIX + "Documentos/slides/")
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.move(file, dest)
+
+
 def move_sheets(file: Path, filename: str) -> None:
     dest = Path(PREFIX + "Documentos/sheets/")
     dest.mkdir(parents=True, exist_ok=True)
