@@ -1,7 +1,0 @@
-[project]
-name = "path-organizer"
-version = "0.1.0"
-requires-python = ">=3.14"
-dependencies = [
-    "watchdog>=6.0.0",
-]

@@ -1,0 +1,30 @@
+# Directory to watch for incoming files
+watch_dir: ~/Downloads
+
+# Map of file extensions (without leading dot) to destination directories
+destinations:
+  pdf: ~/Documentos/pdf
+  xls: ~/Documentos/sheets
+  xlsx: ~/Documentos/sheets
+  csv: ~/Documentos/sheets
+  doc: ~/Documentos/Docs
+  docx: ~/Documentos/Docs
+  jpg: ~/Imagens
+  jpeg: ~/Imagens
+  png: ~/Imagens
+  webp: ~/Imagens
+  gif: ~/Imagens
+  mp4: ~/Vídeos
+  webm: ~/Vídeos
+  mov: ~/Vídeos
+  kdenlive: ~/Vídeos/kdenlive
+  mp3: ~/Músicas
+  wav: ~/Músicas
+  ogg: ~/Músicas
+  potx: ~/Documentos/slides
+  pptx: ~/Documentos/slides
+  ppt: ~/Documentos/slides
+  ppsx: ~/Documentos/slides
+
+# Destination for files with unknown extensions
+default_destination: ~/Downloads/others
