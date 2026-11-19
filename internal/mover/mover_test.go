@@ -102,6 +102,63 @@ func TestMoveUnknownExtension(t *testing.T) {
 	}
 }
 
+func TestMoveLeavesUnknownFilesWithoutFallback(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "unmatched.xyz")
+	if err := os.WriteFile(source, []byte("unmatched"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Move(source, &config.Config{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(source); err != nil {
+		t.Fatalf("unknown file should stay in place: %v", err)
+	}
+}
+
+func TestMoveEnvironmentUsesAReservedDirectoryAndNeverCopies(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, ".env.local")
+	destination := filepath.Join(dir, "Env")
+	metadataFixture := filepath.Join(dir, "metadata")
+	if err := os.WriteFile(metadataFixture, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(metadataFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldStat, oldRename, oldCopy := statFunc, renameFunc, copyFunc
+	t.Cleanup(func() { statFunc, renameFunc, copyFunc = oldStat, oldRename, oldCopy })
+	statFunc = func(path string) (os.FileInfo, error) {
+		if path == source {
+			return info, nil
+		}
+		return oldStat(path)
+	}
+	renameFunc = func(from, to string) error {
+		if from != source || to != filepath.Join(destination, ".env.local") {
+			t.Fatalf("unexpected move: %s -> %s", from, to)
+		}
+		return syscall.EXDEV
+	}
+	copyFunc = func(io.Writer, io.Reader) (int64, error) {
+		t.Fatal("environment files must not be copied")
+		return 0, nil
+	}
+	cfg := &config.Config{OrganizeEnv: true, Destinations: map[string]string{"env": destination}}
+	if err := Move(source, cfg); !errors.Is(err, syscall.EXDEV) {
+		t.Fatalf("expected move to stop at rename failure, got %v", err)
+	}
+	private, err := os.Stat(destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if private.Mode().Perm() != 0700 {
+		t.Fatalf("expected private destination, got %v", private.Mode())
+	}
+}
+
 func TestMoveNonExistentFile(t *testing.T) {
 	cfg, err := config.NewDefaultConfig()
 	if err != nil {
@@ -251,7 +308,7 @@ func TestMoveCrossDeviceFallback(t *testing.T) {
 	}
 
 	srcFile := filepath.Join(watchDir, "sample.pdf")
-	if err := os.WriteFile(srcFile, []byte("cross-device content"), 0644); err != nil {
+	if err := os.WriteFile(srcFile, []byte("cross-device content"), 0750); err != nil {
 		t.Fatalf("failed to write src: %v", err)
 	}
 
@@ -273,6 +330,13 @@ func TestMoveCrossDeviceFallback(t *testing.T) {
 	}
 	if string(data) != "cross-device content" {
 		t.Errorf("expected 'cross-device content', got %s", string(data))
+	}
+	info, err := os.Stat(destFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0750 {
+		t.Errorf("expected executable permissions to be retained, got %v", got)
 	}
 	if _, err := os.Stat(srcFile); !os.IsNotExist(err) {
 		t.Errorf("expected src file to be removed after fallback")

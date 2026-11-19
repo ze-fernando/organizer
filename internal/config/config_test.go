@@ -16,11 +16,111 @@ func TestDefaultConfig(t *testing.T) {
 	if !strings.HasSuffix(cfg.GetWatchDir(), "Downloads") {
 		t.Errorf("expected watch dir to end with Downloads, got %s", cfg.GetWatchDir())
 	}
-	if !strings.HasSuffix(cfg.GetDefaultDestination(), filepath.Join("Downloads", "others")) {
-		t.Errorf("expected default destination to end with Downloads/others, got %s", cfg.GetDefaultDestination())
+	if cfg.GetDefaultDestination() != "" {
+		t.Errorf("expected no fallback destination, got %s", cfg.GetDefaultDestination())
 	}
 	if dest := cfg.GetDestination("pdf"); !strings.HasSuffix(dest, filepath.Join("Documentos", "pdf")) {
 		t.Errorf("expected pdf destination, got %s", dest)
+	}
+}
+
+func TestDestinationForFileCategories(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	cfg, err := NewDefaultConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, dest := range map[string]string{
+		"backup.ZIP":     filepath.Join("Downloads", "Compactados"),
+		"backup.TAR.GZ":  filepath.Join("Downloads", "Compactados"),
+		"backup.tar.xz":  filepath.Join("Downloads", "Compactados"),
+		"Tool.AppImage":  filepath.Join("Downloads", "AppImages"),
+		"install.sh":     filepath.Join("Downloads", "Scripts"),
+		"notes.DOCX":     filepath.Join("Documentos", "Docs"),
+		"budget.ods":     filepath.Join("Documentos", "sheets"),
+		"statement.pdf":  filepath.Join("Documentos", "pdf"),
+		"something.xlsx": filepath.Join("Documentos", "sheets"),
+	} {
+		if got, env := cfg.DestinationForFile(filepath.Join(cfg.GetWatchDir(), name)); got != filepath.Join(home, dest) || env {
+			t.Errorf("%s: got (%q, %t), want (%q, false)", name, got, env, filepath.Join(home, dest))
+		}
+	}
+	for _, name := range []string{"unrecognized.abc", "README"} {
+		if got, env := cfg.DestinationForFile(name); got != "" || env {
+			t.Errorf("%s: expected file to stay in place, got (%q, %t)", name, got, env)
+		}
+	}
+}
+
+func TestDestinationForFileRespectsOldConfigAndLongestSuffix(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, "config.yaml")
+	data := `
+watch_dir: ~/Inbox
+default_destination: ~/Other
+destinations:
+  PDF: ~/CustomPDF
+  '.tar.gz': ~/CompressedTarballs
+  gz: ~/Gzip
+  sh: ''
+`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, dest := range map[string]string{
+		"file.PDF":      filepath.Join(home, "CustomPDF"),
+		"backup.TAR.GZ": filepath.Join(home, "CompressedTarballs"),
+		"file.GZ":       filepath.Join(home, "Gzip"),
+		"file.ZIP":      filepath.Join(home, "Inbox", "Compactados"),
+		"file.sh":       "",
+		"unknown.abc":   filepath.Join(home, "Other"),
+	} {
+		if got, env := cfg.DestinationForFile(name); got != dest || env {
+			t.Errorf("%s: got (%q, %t), want (%q, false)", name, got, env, dest)
+		}
+	}
+}
+
+func TestDestinationForFileEnvRequiresOptIn(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ORGANIZER_WATCH_DIR", "~/OverrideInbox")
+	path := filepath.Join(home, "config.yaml")
+	const settings = "watch_dir: ~/Inbox\ndefault_destination: ~/Other\n"
+	if err := os.WriteFile(path, []byte(settings), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{".env", ".ENV.local", "project.env", "project.env.local", ".env.pdf", ".envrc"}
+	for _, name := range names {
+		if got, env := cfg.DestinationForFile(name); got != "" || !env {
+			t.Errorf("%s: got (%q, %t), want no file movement", name, got, env)
+		}
+	}
+	for data, dest := range map[string]string{
+		"organize_env: true\n": filepath.Join(home, "OverrideInbox", "Env"),
+		"organize_env: true\ndestinations:\n  env: ~/Private\n": filepath.Join(home, "Private"),
+	} {
+		if err := os.WriteFile(path, []byte(settings+data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.Reload(path); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range names {
+			if got, env := cfg.DestinationForFile(name); got != dest || !env {
+				t.Errorf("%s: got (%q, %t), want (%q, true)", name, got, env, dest)
+			}
+		}
 	}
 }
 

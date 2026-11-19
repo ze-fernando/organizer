@@ -118,7 +118,7 @@ func TestRunInit(t *testing.T) {
 		"destinations:\n" +
 		"  pdf: " + pdfDest + "\n"
 
-	if err := os.WriteFile(cfgFile, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(cfgFile, []byte(content), 0o644); err != nil {
 		t.Fatalf("failed to write config: %v", err)
 	}
 
@@ -136,7 +136,7 @@ func TestRunInit(t *testing.T) {
 func TestRunWatch(t *testing.T) {
 	tmpDir := t.TempDir()
 	cfgFile := filepath.Join(tmpDir, "config.yaml")
-	if err := os.WriteFile(cfgFile, []byte("watch_dir: ~/Downloads"), 0644); err != nil {
+	if err := os.WriteFile(cfgFile, []byte("watch_dir: ~/Downloads"), 0o644); err != nil {
 		t.Fatalf("failed to write config: %v", err)
 	}
 

@@ -7,8 +7,31 @@ destinations:
   xls: ~/Documentos/sheets
   xlsx: ~/Documentos/sheets
   csv: ~/Documentos/sheets
+  ods: ~/Documentos/sheets
   doc: ~/Documentos/Docs
   docx: ~/Documentos/Docs
+  odt: ~/Documentos/Docs
+  zip: ~/Downloads/Compactados
+  7z: ~/Downloads/Compactados
+  rar: ~/Downloads/Compactados
+  tar: ~/Downloads/Compactados
+  tar.gz: ~/Downloads/Compactados
+  tar.bz2: ~/Downloads/Compactados
+  tar.xz: ~/Downloads/Compactados
+  tar.zst: ~/Downloads/Compactados
+  tgz: ~/Downloads/Compactados
+  tbz: ~/Downloads/Compactados
+  tbz2: ~/Downloads/Compactados
+  txz: ~/Downloads/Compactados
+  gz: ~/Downloads/Compactados
+  bz2: ~/Downloads/Compactados
+  xz: ~/Downloads/Compactados
+  zst: ~/Downloads/Compactados
+  appimage: ~/Downloads/AppImages
+  sh: ~/Downloads/Scripts
+  bash: ~/Downloads/Scripts
+  zsh: ~/Downloads/Scripts
+  env: ~/Downloads/Env
   jpg: ~/Imagens
   jpeg: ~/Imagens
   png: ~/Imagens
@@ -26,5 +49,5 @@ destinations:
   ppt: ~/Documentos/slides
   ppsx: ~/Documentos/slides
 
-# Destination for files with unknown extensions
-default_destination: ~/Downloads/others
+default_destination: ""
+organize_env: false
